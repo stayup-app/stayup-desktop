@@ -18,36 +18,32 @@ async fn open_oauth_window(
     let parsed_url = url_str.parse::<tauri::Url>().map_err(|e| e.to_string())?;
 
     let app_clone = app.clone();
-    tauri::WebviewWindowBuilder::new(
-        &app,
-        "oauth",
-        tauri::WebviewUrl::External(parsed_url),
-    )
-    .title("Connexion")
-    .inner_size(600.0, 700.0)
-    .center()
-    .on_navigation(move |nav_url| {
-        if nav_url.path() == "/api/auth/callback" {
-            let token = nav_url
-                .query_pairs()
-                .find(|(k, _)| k == "token")
-                .map(|(_, v)| v.into_owned());
+    tauri::WebviewWindowBuilder::new(&app, "oauth", tauri::WebviewUrl::External(parsed_url))
+        .title("Connexion")
+        .inner_size(600.0, 700.0)
+        .center()
+        .on_navigation(move |nav_url| {
+            if nav_url.path() == "/api/auth/callback" {
+                let token = nav_url
+                    .query_pairs()
+                    .find(|(k, _)| k == "token")
+                    .map(|(_, v)| v.into_owned());
 
-            if let Some(token) = token {
-                let app = app_clone.clone();
-                tauri::async_runtime::spawn(async move {
-                    app.emit("oauth-token", token).ok();
-                    if let Some(win) = app.get_webview_window("oauth") {
-                        win.close().ok();
-                    }
-                });
-                return false;
+                if let Some(token) = token {
+                    let app = app_clone.clone();
+                    tauri::async_runtime::spawn(async move {
+                        app.emit("oauth-token", token).ok();
+                        if let Some(win) = app.get_webview_window("oauth") {
+                            win.close().ok();
+                        }
+                    });
+                    return false;
+                }
             }
-        }
-        true
-    })
-    .build()
-    .map_err(|e| e.to_string())?;
+            true
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
 
     Ok(())
 }
