@@ -31,7 +31,6 @@ jobs:
           | Plateforme | Fichier |
           |---|---|
           | macOS (Apple Silicon) | \`StayUp_*_aarch64.dmg\` |
-          | macOS (Intel) | \`StayUp_*_x64.dmg\` |
           | Windows | \`StayUp_*_x64-setup.exe\` |
           | Linux | \`StayUp_*_amd64.AppImage\` |
 
@@ -50,9 +49,6 @@ jobs:
           - platform: macos-latest
             args: --target aarch64-apple-darwin
             rust-target: aarch64-apple-darwin
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
-            rust-target: x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ""
             rust-target: ""
@@ -160,10 +156,6 @@ jobs:
             --repo stayup-app/stayup-desktop \
             --pattern "StayUp_${VERSION}_aarch64.dmg" \
             --output - | sha256sum | awk '{print $1}')
-          X64_SHA=$(gh release download "${{ github.ref_name }}" \
-            --repo stayup-app/stayup-desktop \
-            --pattern "StayUp_${VERSION}_x64.dmg" \
-            --output - | sha256sum | awk '{print $1}')
 
           mkdir -p ~/.ssh
           echo "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key
@@ -174,7 +166,6 @@ jobs:
           cd /tmp/homebrew-tap
           sed -i "s/version \".*\"/version \"${VERSION}\"/" Casks/stayup.rb
           sed -i "/on_arm/,/end/{s/sha256 \".*\"/sha256 \"${ARM_SHA}\"/}" Casks/stayup.rb
-          sed -i "/on_intel/,/end/{s/sha256 \".*\"/sha256 \"${X64_SHA}\"/}" Casks/stayup.rb
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

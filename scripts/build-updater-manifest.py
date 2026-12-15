@@ -39,8 +39,6 @@ UPDATER_ENDPOINT = f"https://github.com/{REPO}/releases/latest/download/latest.j
 # Chaque clé de plateforme attendue par l'updater Tauri, et l'asset qui la sert.
 # `{v}` est la version sans le « v » du tag.
 PLATFORMS: dict[str, str] = {
-    "darwin-x86_64": "StayUp_x64.app.tar.gz",
-    "darwin-x86_64-app": "StayUp_x64.app.tar.gz",
     "darwin-aarch64": "StayUp_aarch64.app.tar.gz",
     "darwin-aarch64-app": "StayUp_aarch64.app.tar.gz",
     "linux-x86_64": "StayUp_{v}_amd64.AppImage",

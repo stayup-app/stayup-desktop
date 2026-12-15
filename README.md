@@ -60,7 +60,6 @@ Download the `.dmg` for your architecture from the [latest release](https://gith
 | Architecture | File |
 |---|---|
 | Apple Silicon (M1/M2/M3…) | `StayUp_x.x.x_aarch64.dmg` |
-| Intel | `StayUp_x.x.x_x64.dmg` |
 
 Open the `.dmg`, drag **StayUp** to your Applications folder, and launch it.
 
