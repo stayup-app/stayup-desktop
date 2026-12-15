@@ -204,8 +204,8 @@ def self_test() -> int:
                 print(f"        {p}")
 
     # La table ne doit pas contenir de clé morte ni de doublon inattendu.
-    if len(PLATFORMS) != 11:
-        print(f"  ÉCHEC 11 clés de plateforme attendues, {len(PLATFORMS)} trouvées")
+    if len(PLATFORMS) != 9:
+        print(f"  ÉCHEC 9 clés de plateforme attendues, {len(PLATFORMS)} trouvées")
         failures += 1
 
     print("self-test :", "ok" if failures == 0 else f"{failures} échec(s)")
