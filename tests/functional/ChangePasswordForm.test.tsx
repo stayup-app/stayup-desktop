@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { ChangePasswordForm } from "@/components/profile/ChangePasswordForm"
 import { LanguageProvider } from "@/context/LanguageContext"
 import { ApiError, updateProfile } from "@/lib/api"
+import { openLongSession } from "@/lib/longSession"
 
 // The form reads the status carried by ApiError to pick the translated message.
 vi.mock("@/lib/api", () => ({
@@ -18,6 +19,8 @@ vi.mock("@/lib/api", () => ({
   },
   updateProfile: vi.fn(),
 }))
+
+vi.mock("@/lib/longSession", () => ({ openLongSession: vi.fn() }))
 
 function renderForm(token = "token-1") {
   return render(
@@ -46,6 +49,8 @@ describe("ChangePasswordForm", () => {
         currentPassword: "oldpassword1",
       })
     })
+    // The change revoked every long session: this device opens a new one.
+    await waitFor(() => expect(openLongSession).toHaveBeenCalledWith("token-1"))
     expect(await screen.findByText("Mot de passe modifié avec succès.")).toBeInTheDocument()
   })
 

@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ApiError, updateProfile } from "@/lib/api"
+import { openLongSession } from "@/lib/longSession"
 import { useLanguage } from "@/context/LanguageContext"
 import type { Translations } from "@/lib/translations"
 
@@ -50,6 +51,8 @@ export function ChangePasswordForm({ userId, token }: ChangePasswordFormProps) {
         password: data.newPassword,
         currentPassword: data.currentPassword,
       })
+      // The new password revoked every long session, this one included.
+      await openLongSession(token)
       setSuccess(true)
       reset()
     } catch (err) {

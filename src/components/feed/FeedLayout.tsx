@@ -73,7 +73,10 @@ export function FeedLayout({ auth, onCheckUpdates }: FeedLayoutProps) {
   const onLogout = auth.logout
   const { selection } = useNavigationStore()
   const { readIds, initialized, init, markRead, markAllRead, cleanup } = useReadItemsStore()
-  const { fluxes, connectors, templates, loading, error, refresh } = useFeed(token, onLogout)
+  const { fluxes, connectors, templates, loading, error, refresh } = useFeed(
+    token,
+    auth.expireSession,
+  )
   const { lang, t, setLang } = useLanguage()
   const { theme, setTheme } = useTheme()
   const listContainerRef = useRef<HTMLDivElement>(null)

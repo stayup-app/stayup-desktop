@@ -16,6 +16,8 @@ const {
   readToken,
   writeToken,
   clearToken,
+  readRefreshToken,
+  writeRefreshToken,
   readLang,
   writeLang,
   readReadItems,
@@ -77,6 +79,25 @@ describe("token", () => {
   it("clears the token on logout", async () => {
     await clearToken()
     expect(del).toHaveBeenCalledWith("auth_token")
+  })
+})
+
+describe("refresh token", () => {
+  it("is written and read back", async () => {
+    await writeRefreshToken("r1")
+    expect(set).toHaveBeenCalledWith("refresh_token", "r1")
+
+    stageStore({ refresh_token: "r1" })
+    await expect(readRefreshToken()).resolves.toBe("r1")
+  })
+
+  it("is null when nothing is stored", async () => {
+    await expect(readRefreshToken()).resolves.toBeNull()
+  })
+
+  it("goes away with the token", async () => {
+    await clearToken()
+    expect(del).toHaveBeenCalledWith("refresh_token")
   })
 })
 

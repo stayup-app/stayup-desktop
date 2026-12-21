@@ -17,6 +17,9 @@ import {
   listSavedItems,
   searchItems,
   setRepositoryFolder,
+  createSession,
+  refreshSession,
+  deleteSession,
 } from "@/lib/api"
 
 const API_URL = "https://api.example.com"
@@ -374,5 +377,47 @@ describe("item state endpoints", () => {
     expect(fetchMock.mock.calls[0][1].method).toBe("PATCH")
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ folder: "AI" })
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ folder: null })
+  })
+})
+
+describe("long-lived session", () => {
+  function stubFetch(body: unknown, status = 200) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: status < 400, status, json: async () => body })
+    vi.stubGlobal("fetch", fetchMock)
+    return fetchMock
+  }
+
+  it("opens a session with the current token", async () => {
+    const fetchMock = stubFetch({ refreshToken: "r1" }, 201)
+    await expect(createSession(TOKEN)).resolves.toBe("r1")
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_URL}/auth/session`,
+      expect.objectContaining({ method: "POST" }),
+    )
+  })
+
+  it("exchanges the refresh token for a new token", async () => {
+    const fetchMock = stubFetch({ token: "jwt-2" })
+    await expect(refreshSession("r1")).resolves.toBe("jwt-2")
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_URL}/auth/refresh`,
+      expect.objectContaining({ method: "POST", body: '{"refreshToken":"r1"}' }),
+    )
+  })
+
+  it("revokes a session", async () => {
+    const fetchMock = stubFetch({ success: true })
+    await deleteSession("r1")
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_URL}/auth/session`,
+      expect.objectContaining({ method: "DELETE" }),
+    )
+  })
+
+  it("carries the status of a refusal", async () => {
+    stubFetch({}, 401)
+    await expect(refreshSession("r1")).rejects.toMatchObject({ status: 401 })
   })
 })

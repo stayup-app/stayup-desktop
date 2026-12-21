@@ -65,6 +65,7 @@ function makeAuth(sess: AppSession | null = session): {
     register: vi.fn(),
     loginOAuth: vi.fn(),
     logout,
+    expireSession: logout,
   } as unknown as AuthState
   return { auth, logout }
 }

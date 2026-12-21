@@ -4,6 +4,7 @@ import type { Language } from "@/lib/translations"
 
 const STORE_FILE = "settings.json"
 const AUTH_KEY = "auth_token"
+const REFRESH_KEY = "refresh_token"
 // Keys of versions that supported several servers.
 const LEGACY_INSTANCES_KEY = "instances"
 const LEGACY_API_URL_KEY = "api_url"
@@ -45,6 +46,17 @@ export async function writeToken(token: string): Promise<void> {
 export async function clearToken(): Promise<void> {
   const store = await getStore()
   await store.delete(AUTH_KEY)
+  await store.delete(REFRESH_KEY)
+}
+
+export async function readRefreshToken(): Promise<string | null> {
+  const store = await getStore()
+  return (await store.get<string>(REFRESH_KEY)) ?? null
+}
+
+export async function writeRefreshToken(refreshToken: string): Promise<void> {
+  const store = await getStore()
+  await store.set(REFRESH_KEY, refreshToken)
 }
 
 // ─── Langue ──────────────────────────────────────────────────────────────────

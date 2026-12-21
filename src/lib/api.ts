@@ -259,3 +259,32 @@ export async function unsubscribeFlux(provider: string, id: number, token: strin
     method: "DELETE",
   })
 }
+
+// ─── Long-lived session ──────────────────────────────────────────────────────
+
+export async function createSession(token: string): Promise<string> {
+  const data = await apiFetch<{ refreshToken: string }>("/auth/session", token, { method: "POST" })
+  return data.refreshToken
+}
+
+async function sendRefreshToken(method: string, path: string, refreshToken: string) {
+  const res = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  })
+
+  if (!res.ok) throw new ApiError(res.status, `StayUp API error ${res.status}: ${path}`)
+
+  return res
+}
+
+export async function refreshSession(refreshToken: string): Promise<string> {
+  const res = await sendRefreshToken("POST", "/auth/refresh", refreshToken)
+  const { token } = (await res.json()) as { token: string }
+  return token
+}
+
+export async function deleteSession(refreshToken: string): Promise<void> {
+  await sendRefreshToken("DELETE", "/auth/session", refreshToken)
+}

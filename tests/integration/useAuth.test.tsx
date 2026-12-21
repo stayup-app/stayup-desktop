@@ -3,8 +3,15 @@ import { renderHook, act, waitFor } from "@testing-library/react"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { useAuth } from "@/hooks/useAuth"
-import { readToken, writeToken, clearToken } from "@/lib/store"
-import { ApiError, loginWithPassword, registerWithPassword } from "@/lib/api"
+import { readToken, writeToken, clearToken, readRefreshToken, writeRefreshToken } from "@/lib/store"
+import {
+  ApiError,
+  createSession,
+  deleteSession,
+  loginWithPassword,
+  refreshSession,
+  registerWithPassword,
+} from "@/lib/api"
 import { LanguageProvider } from "@/context/LanguageContext"
 import { en } from "@/lib/translations"
 
@@ -23,11 +30,16 @@ vi.mock("@/lib/api", () => ({
   },
   loginWithPassword: vi.fn(),
   registerWithPassword: vi.fn(),
+  createSession: vi.fn(),
+  refreshSession: vi.fn(),
+  deleteSession: vi.fn(),
 }))
 vi.mock("@/lib/store", () => ({
   readToken: vi.fn().mockResolvedValue(null),
   writeToken: vi.fn().mockResolvedValue(undefined),
   clearToken: vi.fn().mockResolvedValue(undefined),
+  readRefreshToken: vi.fn().mockResolvedValue(null),
+  writeRefreshToken: vi.fn().mockResolvedValue(undefined),
   readLang: vi.fn().mockResolvedValue(null),
   writeLang: vi.fn().mockResolvedValue(undefined),
 }))
@@ -61,6 +73,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(readToken).mockResolvedValue(null)
   vi.mocked(listen).mockResolvedValue(vi.fn())
+  vi.mocked(readRefreshToken).mockResolvedValue(null)
+  vi.mocked(createSession).mockResolvedValue("refresh-1")
+  vi.mocked(deleteSession).mockResolvedValue(undefined)
 })
 
 describe("initial session restore", () => {
@@ -213,5 +228,107 @@ describe("logout", () => {
 
     expect(clearToken).toHaveBeenCalled()
     expect(result.current.session).toBeNull()
+  })
+})
+
+describe("long-lived session", () => {
+  async function restore() {
+    const rendered = renderAuth()
+    await waitFor(() => expect(rendered.result.current.loading).toBe(false))
+    return rendered
+  }
+
+  beforeEach(() => {
+    vi.mocked(readRefreshToken).mockResolvedValue("refresh-1")
+  })
+
+  it("renews an expired token at launch", async () => {
+    vi.mocked(readToken).mockResolvedValue(expiredToken)
+    vi.mocked(refreshSession).mockResolvedValue(validToken)
+    const { result } = await restore()
+
+    expect(refreshSession).toHaveBeenCalledWith("refresh-1")
+    expect(writeToken).toHaveBeenCalledWith(validToken)
+    expect(result.current.token).toBe(validToken)
+  })
+
+  it("stays signed in when the API cannot be reached", async () => {
+    vi.mocked(readToken).mockResolvedValue(expiredToken)
+    vi.mocked(refreshSession).mockRejectedValue(new TypeError("offline"))
+    const { result } = await restore()
+
+    expect(result.current.session?.userId).toBe("u1")
+    expect(clearToken).not.toHaveBeenCalled()
+  })
+
+  it("signs out when the session was revoked", async () => {
+    vi.mocked(readToken).mockResolvedValue(validToken)
+    vi.mocked(refreshSession).mockRejectedValue(new ApiError(401, "revoked"))
+    const { result } = await restore()
+
+    expect(clearToken).toHaveBeenCalled()
+    expect(result.current.session).toBeNull()
+  })
+
+  it("renews an expired token the API rejected", async () => {
+    vi.mocked(readToken).mockResolvedValue(expiredToken)
+    vi.mocked(refreshSession).mockRejectedValueOnce(new TypeError("offline"))
+    vi.mocked(refreshSession).mockResolvedValue(validToken)
+    const { result } = await restore()
+
+    await act(() => result.current.expireSession())
+
+    expect(result.current.token).toBe(validToken)
+  })
+
+  it("signs out when a token still valid is rejected", async () => {
+    vi.mocked(readToken).mockResolvedValue(validToken)
+    vi.mocked(refreshSession).mockResolvedValue(validToken)
+    const { result } = await restore()
+
+    await act(() => result.current.expireSession())
+
+    expect(result.current.session).toBeNull()
+  })
+
+  it("renews before the token expires while the app is open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.mocked(readToken).mockResolvedValue(validToken)
+      vi.mocked(refreshSession).mockResolvedValue(validToken)
+      await restore()
+      vi.mocked(refreshSession).mockClear()
+
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000))
+
+      expect(refreshSession).toHaveBeenCalledWith("refresh-1")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("revokes the session on sign-out, even offline", async () => {
+    vi.mocked(readToken).mockResolvedValue(validToken)
+    vi.mocked(refreshSession).mockResolvedValue(validToken)
+    vi.mocked(deleteSession).mockRejectedValue(new TypeError("offline"))
+    const { result } = await restore()
+
+    await act(() => result.current.logout())
+
+    expect(deleteSession).toHaveBeenCalledWith("refresh-1")
+    expect(result.current.session).toBeNull()
+  })
+
+  it("opens one after signing in, and for a session from an older version", async () => {
+    vi.mocked(readRefreshToken).mockResolvedValue(null)
+    vi.mocked(readToken).mockResolvedValue(validToken)
+    const { result } = await restore()
+    await waitFor(() => expect(writeRefreshToken).toHaveBeenCalledWith("refresh-1"))
+
+    vi.mocked(writeRefreshToken).mockClear()
+    vi.mocked(loginWithPassword).mockResolvedValue(validToken)
+    await act(() => result.current.login("alice@test.com", "pw"))
+
+    expect(writeRefreshToken).toHaveBeenCalledWith("refresh-1")
   })
 })
